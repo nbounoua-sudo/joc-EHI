@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EHI Care Sim - Joc Educatiu sobre l'Encefalopatia Hipoxicoisquèmica</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter & Nunito for friendly typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        h1, h2, h3, h4, .font-heading {
+            font-family: 'Nunito', sans-serif;
+        }
+        canvas {
+            touch-action: none;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.5);
+            border-radius: 4px;
+        }
+        .pulse-alert {
+            animation: pulse-border 1.5s infinite;
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: rgba(239, 68, 68, 0.8); box-shadow: 0 0 15px rgba(239, 68, 68, 0.5); }
+            50% { border-color: rgba(239, 68, 68, 0.3); box-shadow: 0 0 5px rgba(239, 68, 68, 0.2); }
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col justify-between bg-slate-950 text-slate-100">
+
+    <!-- Top Bar: Navigation & Timeline Progression -->
+    <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-4 z-20">
+        <div class="flex items-center space-x-3">
+            <div class="bg-gradient-to-tr from-cyan-500 to-teal-400 p-2.5 rounded-2xl text-slate-950 shadow-lg shadow-cyan-500/20">
+                <i class="fa-solid fa-heart-pulse text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-lg leading-tight text-slate-100 flex items-center gap-2">
+                    Simulador EHI <span class="text-xs bg-cyan-950 text-cyan-400 font-bold px-2.5 py-0.5 rounded-full border border-cyan-800/50">TDR Educatiu Realista</span>
+                </h1>
+                <p class="text-xs text-slate-400">Acompanyament i Cures Complexes (0 a 5 anys)</p>
+            </div>
+        </div>
+
+        <!-- Timeline Stages (0 to 5 Years) -->
+        <div class="flex-1 max-w-xl mx-2">
+            <div class="flex justify-between text-xs font-bold text-slate-400 mb-1 px-1" id="stageLabels">
+                <!-- Dynamically rendered stages -->
+            </div>
+            <div class="relative w-full h-3.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700/50">
+                <div id="stageProgressBar" class="h-full bg-gradient-to-r from-cyan-400 via-teal-400 to-amber-400 rounded-full transition-all duration-700 w-0"></div>
+            </div>
+        </div>
+
+        <!-- Header Actions -->
+        <div class="flex items-center gap-2">
+            <!-- Severity Selector -->
+            <div class="bg-slate-950 border border-slate-800 rounded-xl px-2 py-1 flex items-center gap-1 text-xs">
+                <i class="fa-solid fa-notes-medical text-rose-400"></i>
+                <span class="text-slate-400 font-semibold hidden sm:inline">Dificultat:</span>
+                <select id="severitySelect" class="bg-slate-900 text-rose-300 font-bold text-xs rounded-lg px-2 py-1 outline-none border border-slate-700 cursor-pointer">
+                    <option value="moderado">Afectació Moderada</option>
+                    <option value="severo" selected>Afectació Severa (Més Problemes)</option>
+                </select>
+            </div>
+
+            <button id="btnToggleSNG" class="px-3 py-2 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-700/60 text-xs font-bold text-amber-200 transition flex items-center gap-1.5 shadow-sm">
+                <i class="fa-solid fa-stethoscope text-amber-400"></i>
+                <span id="lblToggleSNG">Tub per menjar (SNG)</span>
+            </button>
+            <button id="btnInfoModal" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition flex items-center gap-1.5 shadow-sm">
+                <i class="fa-solid fa-circle-info text-cyan-400"></i>
+                <span>Què és l'EHI?</span>
+            </button>
+            <button id="btnSoundToggle" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs transition">
+                <i class="fa-solid fa-volume-high text-cyan-400" id="soundIcon"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 relative flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- Left / Center: Interactive Canvas Visualizer -->
+        <div class="flex-1 relative bg-slate-900 flex flex-col justify-between overflow-hidden">
+            
+            <!-- Perspective Controls -->
+            <div class="absolute top-4 left-4 z-10 bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl p-1.5 flex gap-1 shadow-xl">
+                <button data-camera="general" class="btn-camera active px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-600 text-white transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-expand"></i> Habitació
+                </button>
+                <button data-camera="medio" class="btn-camera px-3 py-1.5 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-wheelchair"></i> Postura
+                </button>
+                <button data-camera="cercano" class="btn-camera px-3 py-1.5 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-magnifying-glass-plus"></i> Cara / Menjar
+                </button>
+            </div>
+
+            <!-- Environment Status & Clinical Alert Badges -->
+            <div class="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
+                <div id="badgeTube" class="bg-amber-950/90 border border-amber-600/60 text-amber-200 px-3.5 py-1.5 rounded-full text-xs font-bold backdrop-blur flex items-center gap-2 shadow-lg">
+                    <i class="fa-solid fa-stethoscope text-amber-400"></i> Menja per Sonda / Tub
+                </div>
+                <div id="badgeSpasticity" class="bg-rose-950/90 border border-rose-600/60 text-rose-200 px-3.5 py-1.5 rounded-full text-xs font-bold backdrop-blur flex items-center gap-2 shadow-lg">
+                    <i class="fa-solid fa-hand-holding-medical text-rose-400"></i> Músculs Rígids (Tensió)
+                </div>
+                <div id="btnAlertBadgeClick" class="hidden bg-red-950/90 border border-red-500/80 text-red-200 px-3.5 py-1.5 rounded-full text-xs font-bold backdrop-blur flex items-center gap-2 shadow-lg pulse-alert cursor-pointer">
+                    <i class="fa-solid fa-heart-circle-exclamation text-red-400 animate-bounce"></i> <span id="txtAlertBadge">Problema urgent! Toca per resoldre</span>
+                </div>
+            </div>
+
+            <!-- HTML5 Game Canvas -->
+            <div class="w-full h-full relative flex items-center justify-center bg-slate-900">
+                <canvas id="gameCanvas" class="w-full h-full block cursor-pointer"></canvas>
+            </div>
+
+            <!-- Floating Educational Tooltip Banner -->
+            <div id="eduBanner" class="absolute bottom-4 left-4 right-4 max-w-2xl mx-auto z-10 bg-slate-950/90 backdrop-blur border border-rose-900/60 rounded-2xl p-4 shadow-2xl transition-all duration-300">
+                <div class="flex items-start gap-3.5">
+                    <div class="p-2.5 bg-rose-950 rounded-2xl border border-rose-700/50 text-rose-400 mt-0.5 shrink-0">
+                        <i class="fa-solid fa-heart-pulse text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h4 class="text-xs font-extrabold text-rose-300 uppercase tracking-wider mb-0.5" id="eduTitle">Objectiu Simple del Joc</h4>
+                        <p class="text-xs text-slate-300 leading-relaxed font-medium" id="eduText">
+                            El teu objectiu és cuidar en Mateu dels 0 als 5 anys. Li has de donar menjar quan tingui gana, calmar els seus músculs quan es posin durs, donar-li la seva medicina i fer exercicis amb ell perquè estigui feliç i còmode.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Controls & Clinical Status Dashboard -->
+        <aside class="w-full lg:w-96 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col justify-between z-10">
+            
+            <!-- Scrollable Control Content -->
+            <div class="p-4 overflow-y-auto custom-scrollbar space-y-4 flex-1">
+                
+                <!-- Child Status Card -->
+                <div class="bg-slate-950 border border-slate-800 rounded-3xl p-4 space-y-3 shadow-inner">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-rose-500 to-amber-500 flex items-center justify-center text-slate-950 font-black text-xl shadow-md" id="avatarInitial">
+                                M
+                            </div>
+                            <div>
+                                <h3 class="font-extrabold text-slate-100 text-base flex items-center gap-2" id="childName">
+                                    Mateu <span class="text-xs font-bold text-slate-400" id="childAgeText">(Nounat)</span>
+                                </h3>
+                                <p class="text-xs text-rose-400 font-bold" id="stageTitle">Etapa 0: Naixement</p>
+                            </div>
+                        </div>
+                        <span id="childMoodBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-950 text-amber-300 border border-amber-800/50">
+                            Normal
+                        </span>
+                    </div>
+
+                    <!-- Clinical Status Indicators -->
+                    <div class="space-y-2.5 pt-2">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1 font-semibold">
+                                <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-utensils text-amber-400"></i> Menjar / Nutrició</span>
+                                <span class="font-bold text-amber-300" id="valNutrition">55%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                                <div id="barNutrition" class="h-full bg-gradient-to-r from-red-500 via-amber-500 to-yellow-400 rounded-full transition-all duration-500 w-[55%]"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1 font-semibold">
+                                <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-child text-rose-400"></i> Postura i Músculs Relaxats</span>
+                                <span class="font-bold text-rose-300" id="valRest">40%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                                <div id="barRest" class="h-full bg-gradient-to-r from-rose-600 to-indigo-400 rounded-full transition-all duration-500 w-[40%]"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1 font-semibold">
+                                <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-brain text-cyan-400"></i> Exercicis i Recuperació</span>
+                                <span class="font-bold text-cyan-300" id="valTherapy">45%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                                <div id="barTherapy" class="h-full bg-gradient-to-r from-cyan-600 to-teal-400 rounded-full transition-all duration-500 w-[45%]"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Button Trigger Crisis test -->
+                <button id="btnTriggerRandomProblem" class="w-full py-2 bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 rounded-xl text-xs font-bold text-rose-200 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-rose-400"></i> Simular Problema Sobtat
+                </button>
+
+                <!-- Specialized Clinical Actions -->
+                <div class="space-y-2.5">
+                    <h4 class="text-xs font-black text-slate-400 uppercase tracking-wider px-1">Què vols fer?</h4>
+
+                    <!-- Action: Specialized Feeding -->
+                    <button id="btnFeed" class="w-full group bg-slate-950 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/50 rounded-2xl p-3.5 text-left transition flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-800/50 text-amber-400 flex items-center justify-center group-hover:scale-105 transition">
+                                <i class="fa-solid fa-bottle-droplet text-lg"></i>
+                            </div>
+                            <div>
+                                <h5 class="text-xs font-bold text-slate-200" id="feedBtnText">Donar menjar</h5>
+                                <p class="text-[11px] text-slate-400 font-medium" id="feedBtnSub">Es veurà la llet o sonda alimentant</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-xs text-slate-600 group-hover:text-amber-400 transition"></i>
+                    </button>
+
+                    <!-- Action: Postural Positioning & Spasticity Management -->
+                    <button id="btnPostural" class="w-full group bg-slate-950 hover:bg-slate-800/80 border border-slate-800 hover:border-rose-500/50 rounded-2xl p-3.5 text-left transition flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-rose-950/80 border border-rose-800/50 text-rose-400 flex items-center justify-center group-hover:scale-105 transition">
+                                <i class="fa-solid fa-chair text-lg"></i>
+                            </div>
+                            <div>
+                                <h5 class="text-xs font-bold text-slate-200">Acomodar postura i cadira</h5>
+                                <p class="text-[11px] text-slate-400 font-medium">Relaxar els músculs quan es posen molt durs</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-xs text-slate-600 group-hover:text-rose-400 transition"></i>
+                    </button>
+
+                    <!-- Action: Medication & Seizure Prevention -->
+                    <button id="btnMedication" class="w-full group bg-slate-950 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-3.5 text-left transition flex items-center justify-between shadow-sm relative">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-950/80 border border-emerald-800/50 text-emerald-400 flex items-center justify-center group-hover:scale-105 transition">
+                                <i class="fa-solid fa-pills text-lg"></i>
+                            </div>
+                            <div>
+                                <h5 class="text-xs font-bold text-slate-200">Donar medicina</h5>
+                                <p class="text-[11px] text-slate-400 font-medium">Per a la rigidesa i evitar ensurts o crisis</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-xs text-slate-600 group-hover:text-emerald-400 transition"></i>
+                    </button>
+
+                    <!-- Action: Adapted Motor Physical Therapy Minigame -->
+                    <button id="btnRehab" class="w-full group bg-slate-950 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/50 rounded-2xl p-3.5 text-left transition flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-cyan-950/80 border border-cyan-800/50 text-cyan-400 flex items-center justify-center group-hover:scale-105 transition">
+                                <i class="fa-solid fa-gamepad text-lg"></i>
+                            </div>
+                            <div>
+                                <h5 class="text-xs font-bold text-slate-200">Minijocs d'Exercicis</h5>
+                                <p class="text-[11px] text-slate-400 font-medium" id="rehabBtnSub">Jocs senzills per ajudar-lo a millorar</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-play text-xs text-cyan-400 group-hover:translate-x-0.5 transition"></i>
+                    </button>
+                </div>
+
+                <!-- Emergency Clinical Consultation -->
+                <div id="cardEmergency" class="bg-slate-950 border border-rose-900/50 rounded-3xl p-4 space-y-2.5">
+                    <div class="flex items-center gap-2 text-rose-400 text-xs font-bold">
+                        <i class="fa-solid fa-user-doctor text-sm"></i>
+                        <span>Avís del Metge</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-snug font-medium">
+                        Si veus que es posa molt tens, tus molt o té un problema sobtat, truca al metge per resoldre-ho.
+                    </p>
+                    <button id="btnCallDoctor" class="w-full py-2.5 px-3 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 text-rose-200 text-xs font-bold transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-stethoscope"></i> Trucar al Metge / Pediatre
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Bottom Progression Controls -->
+            <div class="p-4 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-2">
+                <button id="btnPrevStage" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> Anterior
+                </button>
+                <div class="text-center">
+                    <span class="text-[10px] uppercase tracking-wider text-rose-400 font-black block flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-child text-[9px]"></i> Edat
+                    </span>
+                    <span class="text-xs font-bold text-slate-200" id="stageCounterText">0 / 5 Anys</span>
+                </div>
+                <button id="btnNextStage" class="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition shadow-md shadow-amber-500/20 flex items-center gap-1.5">
+                    <span>Avançar Edat</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+
+        </aside>
+    </main>
+
+    <!-- MODAL INITIAL: Welcome & Clinical Reality Information -->
+    <div id="modalWelcome" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-rose-800/80 rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-5 max-h-[90vh] flex flex-col relative overflow-hidden">
+            
+            <div class="flex items-center gap-4 border-b border-slate-800 pb-4">
+                <div class="p-3.5 bg-gradient-to-tr from-rose-500 to-amber-400 rounded-2xl text-slate-950 text-2xl shadow-lg shadow-rose-500/30">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                </div>
+                <div>
+                    <h2 class="font-extrabold text-slate-100 text-xl">De què va aquest joc? Explicació Fàcil</h2>
+                    <p class="text-xs text-rose-400 font-bold">Cura i comprensió de l'Encefalopatia Hipoxicoisquèmica (EHI)</p>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scrollbar space-y-4 text-xs text-slate-300 pr-1">
+                <!-- Easy Explanation -->
+                <div class="bg-slate-950 p-4 rounded-2xl border border-rose-900/50 space-y-2">
+                    <h3 class="font-bold text-rose-300 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-brain text-rose-400"></i> Què és l'EHI explicada súper simple?
+                    </h3>
+                    <p class="leading-relaxed font-medium text-slate-300 text-xs">
+                        L'<strong>EHI</strong> passa quan un nadó no rep prou oxigen durant el naixement. Això fa que el seu cervell funcioni diferent. A causa d'això, l'infant pot tenir diversos problemes:
+                    </p>
+                    <ul class="list-disc list-inside space-y-1.5 text-slate-300 pl-2 text-xs">
+                        <li><strong>Dificultat per empassar:</strong> A vegades no pot empassar-se la llet o el menjar bé per si sol, per la qual cosa necessita un tub petit (sonda) per menjar segur.</li>
+                        <li><strong>Músculs durs o fluixos:</strong> Els seus braços o cames es poden posar molt rígids o tensos.</li>
+                        <li><strong>Sensibilitat:</strong> Es cansa més ràpidament i necessita ajuda per estar còmode.</li>
+                    </ul>
+                </div>
+
+                <!-- Simple Objective -->
+                <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-2">
+                    <h3 class="font-bold text-amber-300 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-bullseye text-amber-400"></i> Quin és el teu objectiu al joc?
+                    </h3>
+                    <p class="leading-relaxed font-medium text-slate-300 text-xs">
+                        La teva missió és acompanyar en Mateu des que neix fins als 5 anys. Hauràs de respondre als problemes que li sorgeixin (donar-li menjar, posar-lo còmode, donar-li medicina si es posa rígid i jugar amb ell a minijocs) per mantenir les seves barres de salut plenes i ajudar-lo a créixer feliç.
+                    </p>
+                </div>
+            </div>
+
+            <button id="btnStartGame" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-teal-400 hover:from-rose-400 hover:to-teal-300 text-slate-950 font-black text-sm transition shadow-lg shadow-rose-500/20 flex items-center justify-center gap-2">
+                <i class="fa-solid fa-play"></i> Entesos! Començar a Jugar
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL REHAB / MOTOR STAGE CHALLENGE -->
+    <div id="modalRehab" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-amber-600/60 rounded-3xl max-w-2xl w-full p-6 shadow-2xl flex flex-col space-y-4 relative">
+            <button id="btnCloseRehab" class="absolute top-4 right-4 text-slate-400 hover:text-white p-2 text-sm">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-amber-950 border border-amber-800 rounded-2xl text-amber-400">
+                    <i class="fa-solid fa-gamepad text-2xl" id="rehabHeaderIcon"></i>
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-slate-100 text-base" id="rehabModalTitle">Minijocs d'Exercicis</h3>
+                    <p class="text-xs text-amber-300 font-bold" id="rehabModalSub">Juga un minijoc per completar l'exercici</p>
+                </div>
+            </div>
+
+            <!-- Minigame Selector Navigation Tabs -->
+            <div class="flex gap-2 bg-slate-950 p-1.5 rounded-2xl border border-slate-800 text-xs overflow-x-auto custom-scrollbar">
+                <button data-game="catcher" class="tab-game flex-1 py-2 px-3 rounded-xl font-bold text-slate-400 hover:text-white transition whitespace-nowrap">
+                    <i class="fa-solid fa-vial mr-1 text-emerald-400"></i> Atrapar Menjar / Medicina
+                </button>
+                <button data-game="tictactoe" class="tab-game flex-1 py-2 px-3 rounded-xl font-bold text-slate-400 hover:text-white transition whitespace-nowrap">
+                    <i class="fa-solid fa-hand-holding-medical mr-1 text-cyan-400"></i> 3 en Ratlla
+                </button>
+                <button data-game="puzzle" class="tab-game flex-1 py-2 px-3 rounded-xl font-bold text-slate-400 hover:text-white transition whitespace-nowrap">
+                    <i class="fa-solid fa-shapes mr-1 text-amber-400"></i> Encaixar Formes
+                </button>
+                <button data-game="memory" class="tab-game flex-1 py-2 px-3 rounded-xl font-bold text-slate-400 hover:text-white transition whitespace-nowrap">
+                    <i class="fa-solid fa-brain mr-1 text-indigo-400"></i> Joc de Memòria
+                </button>
+            </div>
+
+            <!-- Minigame Canvas Container -->
+            <div id="rehabGameContainer" class="relative w-full h-72 bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden flex flex-col items-center justify-center p-4">
+                
+                <!-- GAME 1: CATCHER (Nutrición / Medicación) -->
+                <div id="gameCatcher" class="w-full h-full flex flex-col items-center justify-center relative">
+                    <div class="text-xs font-bold text-emerald-300 mb-1 z-10" id="catcherStatus">Atrapa 5 objectes movent la cistella a sota.</div>
+                    <canvas id="catcherCanvas" class="block bg-slate-900 border border-slate-800 rounded-2xl shadow-md cursor-pointer w-full h-56"></canvas>
+                </div>
+
+                <!-- GAME 2: Tic-Tac-Toe -->
+                <div id="gameTicTacToe" class="hidden w-full h-full flex flex-col items-center justify-center gap-2">
+                    <div class="text-xs font-bold text-cyan-300 mb-1" id="tttStatus">El teu torn (Fitxes 'O'). Fes 3 en ratlla.</div>
+                    <div class="grid grid-cols-3 gap-2.5 w-52 h-52">
+                        <button class="ttt-cell w-full h-full bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-2xl text-2xl font-black text-cyan-400 transition flex items-center justify-center shadow-inner" data-idx="0"></button>
+                        <button class="ttt-cell w-full h-full bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-2xl text-2xl font-black text-cyan-400 transition flex items-center justify-center shadow-inner" data-idx="1"></button>
+                        <button class="ttt-cell w-full h-full bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-2xl text-2xl font-black text-cyan-400 transition flex items-center justify-center shadow-inner" data-idx="2"></button>
+                        <button class="ttt-cell w-full h-full bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-2xl text-2xl font-black text-cyan-400 transition flex items-center justify-center shadow-inner" data-idx="3"></button>
+                        <button class="ttt-cell w-full h-full bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-2xl text-2xl font-black text-cyan-400 transition flex items-center justify-center shadow-inner" data-idx="4"></button>
+                        <button class="ttt-cell w-full h-full bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-2xl text-2xl font-black text-cyan-400 transition flex items-center justify-center shadow-inner" data-idx="5"></button>
+                        <button class="ttt-cell w-full h-full bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-2xl text-2xl font-black text-cyan-400 transition flex items-center justify-center shadow-inner" data-idx="6"></button>
+                        <button class="ttt-cell w-full h-full bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-2xl text-2xl font-black text-cyan-400 transition flex items-center justify-center shadow-inner" data-idx="7"></button>
+                        <button class="ttt-cell w-full h-full bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-2xl text-2xl font-black text-cyan-400 transition flex items-center justify-center shadow-inner" data-idx="8"></button>
+                    </div>
+                </div>
+
+                <!-- GAME 3: Shape Puzzle -->
+                <div id="gamePuzzle" class="hidden w-full h-full flex flex-col items-center justify-center gap-3">
+                    <div class="text-xs font-bold text-amber-300" id="puzzleStatus">Toca una forma a dalt i després posa-la al seu lloc a sota.</div>
+                    
+                    <div class="flex gap-4 mb-2" id="puzzlePieces">
+                        <button class="puzzle-piece p-3.5 bg-amber-950 border border-amber-700 rounded-2xl text-amber-400 text-2xl font-bold hover:scale-110 transition shadow-md" data-shape="circle"><i class="fa-solid fa-circle"></i></button>
+                        <button class="puzzle-piece p-3.5 bg-amber-950 border border-amber-700 rounded-2xl text-amber-400 text-2xl font-bold hover:scale-110 transition shadow-md" data-shape="square"><i class="fa-solid fa-square"></i></button>
+                        <button class="puzzle-piece p-3.5 bg-amber-950 border border-amber-700 rounded-2xl text-amber-400 text-2xl font-bold hover:scale-110 transition shadow-md" data-shape="star"><i class="fa-solid fa-star"></i></button>
+                        <button class="puzzle-piece p-3.5 bg-amber-950 border border-amber-700 rounded-2xl text-amber-400 text-2xl font-bold hover:scale-110 transition shadow-md" data-shape="heart"><i class="fa-solid fa-heart"></i></button>
+                    </div>
+
+                    <div class="flex gap-4" id="puzzleSlots">
+                        <div class="puzzle-slot w-14 h-14 bg-slate-900 border-2 border-dashed border-slate-700 rounded-2xl flex items-center justify-center text-slate-600 text-xl" data-target="star"><i class="fa-solid fa-star opacity-30"></i></div>
+                        <div class="puzzle-slot w-14 h-14 bg-slate-900 border-2 border-dashed border-slate-700 rounded-2xl flex items-center justify-center text-slate-600 text-xl" data-target="circle"><i class="fa-solid fa-circle opacity-30"></i></div>
+                        <div class="puzzle-slot w-14 h-14 bg-slate-900 border-2 border-dashed border-slate-700 rounded-2xl flex items-center justify-center text-slate-600 text-xl" data-target="heart"><i class="fa-solid fa-heart opacity-30"></i></div>
+                        <div class="puzzle-slot w-14 h-14 bg-slate-900 border-2 border-dashed border-slate-700 rounded-2xl flex items-center justify-center text-slate-600 text-xl" data-target="square"><i class="fa-solid fa-square opacity-30"></i></div>
+                    </div>
+                </div>
+
+                <!-- GAME 4: Memory Cards -->
+                <div id="gameMemory" class="hidden w-full h-full flex flex-col items-center justify-center gap-2">
+                    <div class="text-xs font-bold text-indigo-300 mb-1" id="memoryStatus">Troba les parelles de cartes iguals.</div>
+                    <div class="grid grid-cols-4 gap-2.5 w-64" id="memoryGrid"></div>
+                </div>
+
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-slate-400 bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800">
+                <span id="rehabInstruction" class="font-medium">Juga per aconseguir el 100%.</span>
+                <span class="font-black text-amber-400 text-sm" id="rehabScore">Progrés: 0%</span>
+            </div>
+
+            <button id="btnFinishRehab" disabled class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-xs transition shadow-md flex items-center justify-center gap-2">
+                <i class="fa-solid fa-lock" id="btnFinishRehabIcon"></i> <span id="btnFinishRehabText">Completa el minijoc per continuar</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL INFO: Clinical Educational Guide -->
+    <div id="modalInfo" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col relative">
+            <button id="btnCloseInfo" class="absolute top-4 right-4 text-slate-400 hover:text-white p-2">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-rose-950 border border-rose-800 rounded-2xl text-rose-400">
+                    <i class="fa-solid fa-book-medical text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-slate-100 text-base">Guia Fàcil sobre l'EHI</h3>
+                    <p class="text-xs text-slate-400 font-medium">Explicació per entendre-ho tot sense embolics</p>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scrollbar space-y-3 text-xs text-slate-300 pr-2">
+                <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-rose-300 text-sm">1. Menjar amb Tub o Sonda (Disfàgia)</h4>
+                    <p class="leading-relaxed text-slate-300 font-medium">
+                        Com que empassar els costa esforç i es poden ennuegar, fan servir un tubet transparent anomenat Sonda Nasogàstrica (SNG). Així la llet o el menjar va directe a l'estómac de forma totalment segura.
+                    </p>
+                </div>
+
+                <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-amber-300 text-sm">2. Rigidesa en Músculs i Braços (Tensió)</h4>
+                    <p class="leading-relaxed text-slate-300 font-medium">
+                        Els músculs a vegades es posen molt tensos i rígids. Perquè no els faci mal ni estiguin incòmodes, fan servir cadires adaptades amb corretges toves i fem massatges o estiraments senzills.
+                    </p>
+                </div>
+
+                <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-cyan-300 text-sm">3. Exercicis i Carinyo Continu</h4>
+                    <p class="leading-relaxed text-slate-300 font-medium">
+                        El cervell aprèn molt si practiquem cada dia. Amb exercicis, jocs i atenció constant, l'infant guanya confort, tranquil·litat i qualitat de vida.
+                    </p>
+                </div>
+            </div>
+
+            <button id="btnOkInfo" class="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition">
+                Entesos / Tornar al Joc
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL CLINICAL ALERT -->
+    <div id="modalAlert" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-rose-800/80 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 relative animate-bounce-short">
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-rose-950 border border-rose-700 rounded-2xl text-rose-400">
+                    <i class="fa-solid fa-triangle-exclamation text-2xl" id="alertModalIcon"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-rose-200 text-base" id="alertModalTitle">Atenció! Sorgeix un problema</h3>
+                    <p class="text-xs text-rose-300/80 font-medium" id="alertModalSub">Es requereix la teva acció ràpida</p>
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-300 leading-relaxed bg-slate-950 p-4 rounded-2xl border border-slate-800 font-medium" id="alertModalBody">
+                En Mateu presenta un augment fort de rigidesa als braços i està molt cansat. L'has de col·locar bé a la cadira, donar-li la seva medicina o trucar al metge.
+            </p>
+
+            <button id="btnResolveAlert" class="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-rose-600/30">
+                <i class="fa-solid fa-kit-medical"></i> Solucionar Problema i Calmar en Mateu
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL INFO: Clinical Educational Guide -->
+    <div id="modalInfo" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col relative">
+            <button id="btnCloseInfo" class="absolute top-4 right-4 text-slate-400 hover:text-white p-2">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-rose-950 border border-rose-800 rounded-2xl text-rose-400">
+                    <i class="fa-solid fa-book-medical text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-slate-100 text-base">Guía Fácil sobre la EHI</h3>
+                    <p class="text-xs text-slate-400 font-medium">Explicación para entenderlo todo sin líos</p>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scrollbar space-y-3 text-xs text-slate-300 pr-2">
+                <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-rose-300 text-sm">1. Comer con Tubo o Sonda (Disfagia)</h4>
+                    <p class="leading-relaxed text-slate-300 font-medium">
+                        Como tragar les cuesta esfuerzo y se pueden atragantar, usan un tubito transparente llamado Sonda Nasogástrica (SNG). Así la leche o comida va directa al estómago de forma totalmente segura.
+                    </p>
+                </div>
+
+                <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-amber-300 text-sm">2. Rigidez en Músculos y Brazos (Tensión)</h4>
+                    <p class="leading-relaxed text-slate-300 font-medium">
+                        Los músculos a veces se ponen muy apretados y rígidos. Para que no les duela ni estén incómodos, usan sillas adaptadas con correas suaves y hacemos masajes o estiramientos sencillos.
+                    </p>
+                </div>
+
+                <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-cyan-300 text-sm">3. Ejercicios y Cariño Continuo</h4>
+                    <p class="leading-relaxed text-slate-300 font-medium">
+                        El cerebro aprende mucho si practicamos todos los días. Con ejercicios, juegos y atención constante, el niño gana confort, tranquilidad y calidad de vida.
+                    </p>
+                </div>
+            </div>
+
+            <button id="btnOkInfo" class="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition">
+                Entendido / Volver al Juego
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL CLINICAL ALERT -->
+    <div id="modalAlert" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-rose-800/80 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 relative animate-bounce-short">
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-rose-950 border border-rose-700 rounded-2xl text-rose-400">
+                    <i class="fa-solid fa-triangle-exclamation text-2xl" id="alertModalIcon"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-rose-200 text-base" id="alertModalTitle">¡Atención! Surge un problema</h3>
+                    <p class="text-xs text-rose-300/80 font-medium" id="alertModalSub">Se requiere tu acción rápida</p>
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-300 leading-relaxed bg-slate-950 p-4 rounded-2xl border border-slate-800 font-medium" id="alertModalBody">
+                Mateo presenta un aumento fuerte de rigidez en los brazos y está muy cansado. Debes colocarle bien en la silla, darle su medicina o llamar al médico.
+            </p>
+
+            <button id="btnResolveAlert" class="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-rose-600/30">
+                <i class="fa-solid fa-kit-medical"></i> Solucionar Problema y Calmar a Mateo
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Sound FX Engine
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playTone(freq, type = 'sine', duration = 0.12, vol = 0.08) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            }
+            click() { this.playTone(587.33, 'sine', 0.08, 0.05); }
+            success() { 
+                this.playTone(523.25, 'sine', 0.1, 0.06);
+                setTimeout(() => this.playTone(659.25, 'sine', 0.15, 0.06), 90);
+            }
+            alert() {
+                this.playTone(349.23, 'triangle', 0.25, 0.1);
+                setTimeout(() => this.playTone(280, 'sawtooth', 0.25, 0.1), 120);
+            }
+        }
+        const sfx = new SoundFX();
+
+        const STAGES = [
+            {
+                age: 0,
+                label: "Naixement",
+                title: "Etapa 0: Nounat",
+                hasSNG: true,
+                sngText: "Menja per tubet de sonda transparent",
+                scale: 0.8,
+                defaultGame: "catcher",
+                eduNote: "Nounat: En Mateu necessita ajuda constant per menjar amb el tubet i suport al bressol."
+            },
+            {
+                age: 1,
+                label: "1 Any",
+                title: "Etapa 1: 1 Any d'Edat",
+                hasSNG: true,
+                sngText: "Biberó adaptat / Tubet SNG",
+                scale: 0.9,
+                defaultGame: "puzzle",
+                eduNote: "A 1 any: Els seus braços i cames es poden posar molt rígids. Fem estiraments suaus."
+            },
+            {
+                age: 2,
+                label: "2 Anys",
+                title: "Etapa 2: 2 Anys d'Edat",
+                hasSNG: true,
+                sngText: "Alimentació per Tub o Botó Gàstric",
+                scale: 1.0,
+                defaultGame: "tictactoe",
+                eduNote: "Als 2 anys: Fa servir una cadira especial amb cinturons tous per mantenir una bona postura."
+            },
+            {
+                age: 3,
+                label: "3 Anys",
+                title: "Etapa 3: 3 Anys d'Edat",
+                hasSNG: true,
+                sngText: "Sonda / Menjar suau en puré",
+                scale: 1.1,
+                defaultGame: "memory",
+                eduNote: "Als 3 anys: Juguem a jocs visuals per estimular les seves ganes de comunicar-se."
+            },
+            {
+                age: 4,
+                label: "4 Anys",
+                title: "Etapa 4: 4 Anys d'Edat",
+                hasSNG: true,
+                sngText: "Alimentació amb ajuda",
+                scale: 1.18,
+                defaultGame: "catcher",
+                eduNote: "Als 4 anys: Si es cansa ràpidament, li posem música suau i l'ajudem a descansar."
+            },
+            {
+                age: 5,
+                label: "5 Anys",
+                title: "Etapa 5: 5 Anys d'Edat",
+                hasSNG: true,
+                sngText: "Suport de menjar adaptat",
+                scale: 1.25,
+                defaultGame: "tictactoe",
+                eduNote: "5 Anys! Amb la teva cura i ajuda quotidiana, en Mateu està còmode, feliç i ben atès."
+            }
+        ];
+
+        // Global State
+        const state = {
+            stageIndex: 0,
+            pendingTargetStage: null,
+            isMandatoryChallenge: false,
+            severity: 'severo',
+            nutrition: 55,
+            rest: 40,
+            therapy: 45,
+            sngVisible: true,
+            isNight: false,
+            inAlert: false,
+            activeCrisisType: null, // 'choke', 'spasm', 'fatigue'
+            cameraMode: 'general',
+            actionAnim: null, // 'feeding', 'medicating'
+            animTimer: 0,
+            spasticityLevel: 0.8,
+            
+            // Minigames State
+            currentGame: 'catcher',
+            tttGrid: Array(9).fill(''),
+            tttPlayerTurn: true,
+            tttGameOver: false,
+            puzzleSelected: null,
+            puzzleMatched: 0,
+            memoryCards: [],
+            memoryFlipped: [],
+            memoryMatched: 0,
+            rehabProgress: 0,
+
+            // Catcher Minigame State
+            catcherBasketX: 140,
+            catcherItems: [],
+            catcherScore: 0,
+            catcherGoal: 5,
+            catcherRunning: false
+        };
+
+        // Canvas Setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // DRAWING ENGINE
+        function drawCozyRoom(w, h, floorY) {
+            const roomGrad = ctx.createLinearGradient(0, 0, 0, h);
+            if (state.isNight) {
+                roomGrad.addColorStop(0, '#1e1b4b');
+                roomGrad.addColorStop(0.7, '#0f172a');
+                roomGrad.addColorStop(1, '#020617');
+            } else {
+                roomGrad.addColorStop(0, '#fef3c7');
+                roomGrad.addColorStop(0.6, '#fed7aa');
+                roomGrad.addColorStop(1, '#fbcfe8');
+            }
+            ctx.fillStyle = roomGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Window
+            const winX = w * 0.72;
+            const winY = h * 0.12;
+            const winW = Math.min(210, w * 0.24);
+            const winH = Math.min(220, h * 0.3);
+
+            ctx.fillStyle = state.isNight ? '#020617' : '#bae6fd';
+            ctx.beginPath();
+            ctx.roundRect(winX, winY, winW, winH, [20]);
+            ctx.fill();
+
+            ctx.fillStyle = state.isNight ? '#fef08a' : '#fde047';
+            ctx.beginPath();
+            ctx.arc(winX + winW * 0.7, winY + winH * 0.3, state.isNight ? 16 : 24, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.roundRect(winX, winY, winW, winH, [20]);
+            ctx.stroke();
+
+            // Floor
+            const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
+            floorGrad.addColorStop(0, state.isNight ? '#1e293b' : '#f59e0b');
+            floorGrad.addColorStop(1, state.isNight ? '#0f172a' : '#d97706');
+            ctx.fillStyle = floorGrad;
+            ctx.fillRect(0, floorY, w, h - floorY);
+
+            // Carpet
+            ctx.fillStyle = state.isNight ? '#312e81' : '#38bdf8';
+            ctx.beginPath();
+            ctx.ellipse(w * 0.5, floorY + (h - floorY) * 0.45, w * 0.34, 38, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawCuteEye(x, y, radius, isClosed) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            if (isClosed) {
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 3.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(0, 1, radius * 0.9, Math.PI + 0.2, -0.2);
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, radius, radius * 1.1, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(-radius * 0.35, -radius * 0.35, radius * 0.38, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawFriendlyHead(scale, isNight, breathe, stageIndex, tremor) {
+            const headRadius = 38 * scale;
+            const headY = -92 * scale + breathe + tremor * 0.5;
+            const skinColor = '#fed7aa';
+
+            ctx.fillStyle = skinColor;
+            ctx.beginPath();
+            ctx.ellipse(0, headY, headRadius * 0.98, headRadius, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rosy Cheeks
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.4)';
+            ctx.beginPath();
+            ctx.arc(-headRadius * 0.55, headY + 8 * scale, 10 * scale, 0, Math.PI * 2);
+            ctx.arc(headRadius * 0.55, headY + 8 * scale, 10 * scale, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Eyes
+            const isSleeping = isNight || state.actionAnim === 'resting';
+            drawCuteEye(-16 * scale, headY - 2 * scale, 9 * scale, isSleeping);
+            drawCuteEye(16 * scale, headY - 2 * scale, 9 * scale, isSleeping);
+
+            // Mouth
+            ctx.strokeStyle = '#9a3412';
+            ctx.lineWidth = 3 * scale;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            if (state.actionAnim === 'feeding') {
+                // Open mouth when eating
+                ctx.arc(0, headY + 12 * scale, 7 * scale, 0, Math.PI);
+            } else if (state.rest < 40 || state.inAlert) {
+                ctx.moveTo(-6 * scale, headY + 14 * scale);
+                ctx.lineTo(6 * scale, headY + 14 * scale);
+            } else {
+                ctx.arc(0, headY + 10 * scale, 6 * scale, 0.1, Math.PI - 0.1);
+            }
+            ctx.stroke();
+
+            // Hair
+            ctx.fillStyle = '#78350f';
+            ctx.beginPath();
+            if (stageIndex === 0) {
+                ctx.arc(0, headY - headRadius * 0.8, 16 * scale, -Math.PI, 0);
+            } else {
+                ctx.arc(0, headY - headRadius * 0.3, headRadius * 1.02, -Math.PI * 0.9, -Math.PI * 0.1);
+            }
+            ctx.fill();
+
+            return headY;
+        }
+
+        function drawCuteSNG(headY, scale, stageIndex, currentStage) {
+            if (!state.sngVisible || !currentStage.hasSNG) return;
+
+            const noseX = 4 * scale;
+            const noseY = headY + 8 * scale;
+            const cheekX = 18 * scale;
+            const cheekY = headY + 10 * scale;
+
+            // Securing Tape
+            ctx.fillStyle = '#fde047';
+            ctx.strokeStyle = '#ca8a04';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(cheekX, cheekY, 7 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Tube Line
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3.5 * scale;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(noseX, noseY);
+            ctx.lineTo(cheekX, cheekY);
+            ctx.quadraticCurveTo(40 * scale, headY + 25 * scale, 75 * scale, -10 * scale);
+            ctx.stroke();
+
+            // Nutrition Pole
+            const poleX = 75 * scale;
+            const poleY = -120 * scale;
+            ctx.fillStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.roundRect(poleX, poleY, 5 * scale, 135 * scale, [3]);
+            ctx.fill();
+
+            // Milk Bag
+            ctx.fillStyle = '#fef08a';
+            ctx.strokeStyle = '#eab308';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(poleX - 12 * scale, poleY - 10 * scale, 28 * scale, 42 * scale, [12]);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        // ANIMATED FEEDING / BOTTLE / SNG ACTION ON CANVAS
+        function drawFeedingAnimation(headY, scale) {
+            if (state.actionAnim !== 'feeding') return;
+
+            state.animTimer += 0.05;
+
+            // Floating Bottle / Food Cup near face
+            const progress = Math.sin(state.animTimer);
+            const bottleX = 35 * scale - Math.abs(progress) * 10;
+            const bottleY = headY + 15 * scale;
+
+            ctx.save();
+            ctx.translate(bottleX, bottleY);
+            ctx.rotate(-0.35);
+
+            // Bottle Body
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-12 * scale, -25 * scale, 24 * scale, 40 * scale, [8]);
+            ctx.fill();
+            ctx.stroke();
+
+            // Milk inside bottle
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-10 * scale, -10 * scale, 20 * scale, 22 * scale);
+
+            // Bottle Nipple
+            ctx.fillStyle = '#fb923c';
+            ctx.beginPath();
+            ctx.arc(0, -28 * scale, 6 * scale, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Animated Milk Drops flowing
+            ctx.fillStyle = '#ffffff';
+            const dropY = (Date.now() * 0.08) % 20;
+            ctx.beginPath();
+            ctx.arc(-10 * scale, -20 * scale + dropY, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+
+            // Floating "Mmm... Rico" text indicator
+            ctx.fillStyle = '#f59e0b';
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.fillText("Alimentant! ❤️", bottleX - 20, bottleY - 35);
+
+            if (state.animTimer > Math.PI * 3) {
+                state.actionAnim = null; // End animation after a few seconds
+            }
+        }
+
+        function renderScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const w = canvas.width;
+            const h = canvas.height;
+            const floorY = h * 0.72;
+
+            drawCozyRoom(w, h, floorY);
+
+            ctx.save();
+            let zoom = 1;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            if (state.cameraMode === 'medio') {
+                zoom = 1.35;
+                offsetX = -w * 0.1;
+                offsetY = -h * 0.12;
+            } else if (state.cameraMode === 'cercano') {
+                zoom = 1.85;
+                offsetX = -w * 0.28;
+                offsetY = -h * 0.28;
+            }
+
+            ctx.translate(w / 2 + offsetX, floorY + offsetY);
+            ctx.scale(zoom, zoom);
+
+            const currentStage = STAGES[state.stageIndex];
+            const scale = currentStage.scale;
+            const time = Date.now() * 0.003;
+            const breathe = Math.sin(time) * 1.8;
+
+            // Tremor / Rigid tremor in crisis or low rest
+            const tremorMult = (state.severity === 'severo') ? 2.0 : 1.0;
+            const tremor = (state.rest < 50 || state.inAlert) ? Math.sin(Date.now() * 0.03) * 3.5 * tremorMult : 0;
+
+            const clothesColor = state.isNight ? '#6366f1' : '#0284c7';
+
+            if (state.stageIndex === 0) {
+                // Newborn Crib
+                ctx.fillStyle = '#b45309';
+                ctx.beginPath();
+                ctx.roundRect(-100 * scale, -55 * scale, 200 * scale, 65 * scale, [16]);
+                ctx.fill();
+
+                ctx.fillStyle = '#e0f2fe';
+                ctx.beginPath();
+                ctx.roundRect(-92 * scale, -48 * scale, 184 * scale, 52 * scale, [12]);
+                ctx.fill();
+
+                ctx.save();
+                ctx.translate(-20, -20);
+                
+                // Body
+                ctx.fillStyle = clothesColor;
+                ctx.beginPath();
+                ctx.roundRect(-25 * scale + tremor, -52 * scale + breathe, 70 * scale, 32 * scale, [16]);
+                ctx.fill();
+
+                // Fists
+                ctx.fillStyle = '#fed7aa';
+                ctx.beginPath();
+                ctx.arc(-22 * scale + tremor, -32 * scale + breathe, 7 * scale, 0, Math.PI * 2);
+                ctx.arc(38 * scale + tremor, -32 * scale + breathe, 7 * scale, 0, Math.PI * 2);
+                ctx.fill();
+
+                const headY = drawFriendlyHead(scale * 0.9, state.isNight, breathe, 0, tremor);
+                drawCuteSNG(headY, scale * 0.9, 0, currentStage);
+                drawFeedingAnimation(headY, scale * 0.9);
+                ctx.restore();
+
+            } else {
+                // Chair
+                const chairX = -45 * scale;
+                const chairY = -110 * scale;
+
+                // Wheelchair
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 6 * scale;
+                ctx.beginPath();
+                ctx.arc(30 * scale, -10 * scale, 26 * scale, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Backrest
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.roundRect(chairX, chairY, 70 * scale, 105 * scale, [14]);
+                ctx.fill();
+
+                // Harness
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 4 * scale;
+                ctx.beginPath();
+                ctx.moveTo(-18 * scale, -75 * scale);
+                ctx.lineTo(18 * scale, -45 * scale);
+                ctx.moveTo(18 * scale, -75 * scale);
+                ctx.lineTo(-18 * scale, -45 * scale);
+                ctx.stroke();
+
+                // Body
+                ctx.fillStyle = clothesColor;
+                ctx.beginPath();
+                ctx.roundRect(-26 * scale + tremor, -82 * scale + breathe, 52 * scale, 42 * scale, [16]);
+                ctx.fill();
+
+                // Arms
+                ctx.fillStyle = '#fed7aa';
+                ctx.beginPath();
+                ctx.arc(-30 * scale + tremor, -55 * scale + breathe, 7 * scale, 0, Math.PI * 2);
+                ctx.arc(30 * scale + tremor, -55 * scale + breathe, 7 * scale, 0, Math.PI * 2);
+                ctx.fill();
+
+                const headY = drawFriendlyHead(scale, state.isNight, breathe, state.stageIndex, tremor);
+                drawCuteSNG(headY, scale, state.stageIndex, currentStage);
+                drawFeedingAnimation(headY, scale);
+            }
+
+            ctx.restore();
+            requestAnimationFrame(renderScene);
+        }
+
+        // UI & STAGE UPDATER
+        function updateUI() {
+            const currentStage = STAGES[state.stageIndex];
+            document.getElementById('childAgeText').innerText = `(${currentStage.label})`;
+            document.getElementById('stageTitle').innerText = currentStage.title;
+            document.getElementById('stageCounterText').innerText = `${currentStage.age} / 5 Anys`;
+            document.getElementById('eduText').innerText = currentStage.eduNote;
+
+            // Progress Bar
+            const pct = (state.stageIndex / (STAGES.length - 1)) * 100;
+            document.getElementById('stageProgressBar').style.width = `${pct}%`;
+
+            // Stage Labels
+            const labelsEl = document.getElementById('stageLabels');
+            if (labelsEl) {
+                labelsEl.innerHTML = STAGES.map((st, i) => 
+                    `<span class="${i === state.stageIndex ? 'text-cyan-400 underline' : ''}">${st.age}a</span>`
+                ).join('');
+            }
+
+            // Bars
+            document.getElementById('valNutrition').innerText = `${state.nutrition}%`;
+            document.getElementById('barNutrition').style.width = `${state.nutrition}%`;
+
+            document.getElementById('valRest').innerText = `${state.rest}%`;
+            document.getElementById('barRest').style.width = `${state.rest}%`;
+
+            document.getElementById('valTherapy').innerText = `${state.therapy}%`;
+            document.getElementById('barTherapy').style.width = `${state.therapy}%`;
+
+            // Badges
+            const badgeTube = document.getElementById('badgeTube');
+            if (badgeTube) {
+                badgeTube.style.display = state.sngVisible ? 'flex' : 'none';
+            }
+
+            const badgeSpasticity = document.getElementById('badgeSpasticity');
+            if (badgeSpasticity) {
+                badgeSpasticity.style.display = state.rest < 55 ? 'flex' : 'none';
+            }
+
+            // Mood
+            const moodBadge = document.getElementById('childMoodBadge');
+            if (moodBadge) {
+                if (state.inAlert) {
+                    moodBadge.innerText = "Crisi / Urgència!";
+                    moodBadge.className = "text-xs font-bold px-3 py-1 rounded-full bg-red-950 text-red-300 border border-red-700";
+                } else if (state.nutrition < 40 || state.rest < 40) {
+                    moodBadge.innerText = "Incòmode / Cansat";
+                    moodBadge.className = "text-xs font-bold px-3 py-1 rounded-full bg-amber-950 text-amber-300 border border-amber-800/50";
+                } else {
+                    moodBadge.innerText = "Tranquil i Feliç";
+                    moodBadge.className = "text-xs font-bold px-3 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800/50";
+                }
+            }
+
+            // Prev / Next buttons
+            const btnPrev = document.getElementById('btnPrevStage');
+            if (btnPrev) btnPrev.disabled = state.stageIndex === 0;
+            const btnNext = document.getElementById('btnNextStage');
+            if (btnNext) {
+                btnNext.innerHTML = state.stageIndex === STAGES.length - 1 
+                    ? `<span>Completat!</span> <i class="fa-solid fa-trophy"></i>` 
+                    : `<span>Avançar Edat</span> <i class="fa-solid fa-arrow-right"></i>`;
+            }
+        }
+
+        // MANDATORY CHALLENGE & MINIGAMES ENGINE
+        function triggerMandatoryStageChallenge(targetStage) {
+            state.pendingTargetStage = targetStage;
+            state.isMandatoryChallenge = true;
+            state.rehabProgress = 0;
+            updateRehabProgressUI();
+
+            const nextStageObj = STAGES[targetStage];
+            document.getElementById('rehabModalTitle').innerText = `Repte per passar a ${nextStageObj.label}`;
+            document.getElementById('rehabModalSub').innerText = `Completa el minijoc al 100% per avançar d'edat`;
+            document.getElementById('modalRehab').classList.remove('hidden');
+            switchGameTab(nextStageObj.defaultGame || 'catcher');
+        }
+
+        function updateRehabProgressUI() {
+            const pct = Math.min(100, Math.round(state.rehabProgress));
+            document.getElementById('rehabScore').innerText = `Progrés: ${pct}%`;
+            const btnFinish = document.getElementById('btnFinishRehab');
+            const iconFinish = document.getElementById('btnFinishRehabIcon');
+            const txtFinish = document.getElementById('btnFinishRehabText');
+
+            if (pct >= 100) {
+                btnFinish.disabled = false;
+                iconFinish.className = "fa-solid fa-check";
+                txtFinish.innerText = state.isMandatoryChallenge ? "Avançar a la següent etapa!" : "Completar Exercici";
+            } else {
+                btnFinish.disabled = true;
+                iconFinish.className = "fa-solid fa-lock";
+                txtFinish.innerText = "Completa el minijoc per continuar";
+            }
+        }
+
+        // MANDATORY CHALLENGE & MINIGAMES ENGINE
+        function triggerMandatoryStageChallenge(targetStage) {
+            state.pendingTargetStage = targetStage;
+            state.isMandatoryChallenge = true;
+            state.rehabProgress = 0;
+            updateRehabProgressUI();
+
+            const nextStageObj = STAGES[targetStage];
+            document.getElementById('rehabModalTitle').innerText = `Reto para pasar a ${nextStageObj.label}`;
+            document.getElementById('rehabModalSub').innerText = `Completa el minijuego al 100% para avanzar de edad`;
+            document.getElementById('modalRehab').classList.remove('hidden');
+            switchGameTab(nextStageObj.defaultGame || 'catcher');
+        }
+
+        function updateRehabProgressUI() {
+            const pct = Math.min(100, Math.round(state.rehabProgress));
+            document.getElementById('rehabScore').innerText = `Progreso: ${pct}%`;
+            const btnFinish = document.getElementById('btnFinishRehab');
+            const iconFinish = document.getElementById('btnFinishRehabIcon');
+            const txtFinish = document.getElementById('btnFinishRehabText');
+
+            if (pct >= 100) {
+                btnFinish.disabled = false;
+                iconFinish.className = "fa-solid fa-check";
+                txtFinish.innerText = state.isMandatoryChallenge ? "¡Avanzar a la siguiente etapa!" : "Completar Ejercicio";
+            } else {
+                btnFinish.disabled = true;
+                iconFinish.className = "fa-solid fa-lock";
+                txtFinish.innerText = "Completa el minijuego para continuar";
+            }
+        }
+
+        function switchGameTab(gameId) {
+            state.currentGame = gameId;
+            state.catcherRunning = false;
+
+            document.querySelectorAll('.tab-game').forEach(tab => {
+                if (tab.getAttribute('data-game') === gameId) {
+                    tab.classList.add('bg-slate-800', 'text-white');
+                    tab.classList.remove('text-slate-400');
+                } else {
+                    tab.classList.remove('bg-slate-800', 'text-white');
+                    tab.classList.add('text-slate-400');
+                }
+            });
+
+            ['gameCatcher', 'gameTicTacToe', 'gamePuzzle', 'gameMemory'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+
+            if (gameId === 'catcher') {
+                document.getElementById('gameCatcher').classList.remove('hidden');
+                initCatcherGame();
+            } else if (gameId === 'tictactoe') {
+                document.getElementById('gameTicTacToe').classList.remove('hidden');
+                initTicTacToe();
+            } else if (gameId === 'puzzle') {
+                document.getElementById('gamePuzzle').classList.remove('hidden');
+                initPuzzleGame();
+            } else if (gameId === 'memory') {
+                document.getElementById('gameMemory').classList.remove('hidden');
+                initMemoryGame();
+            }
+        }
+
+        // GAME 1: CATCHER
+        function initCatcherGame() {
+            const cCanvas = document.getElementById('catcherCanvas');
+            const cCtx = cCanvas.getContext('2d');
+            cCanvas.width = cCanvas.parentElement.clientWidth - 20 || 400;
+            cCanvas.height = 200;
+
+            state.catcherScore = 0;
+            state.catcherItems = [];
+            state.catcherBasketX = cCanvas.width / 2;
+            state.catcherRunning = true;
+            document.getElementById('catcherStatus').innerText = `Atrapa ${state.catcherGoal} objectes (0/${state.catcherGoal})`;
+
+            const moveHandler = (clientX) => {
+                const rect = cCanvas.getBoundingClientRect();
+                state.catcherBasketX = Math.max(30, Math.min(cCanvas.width - 30, clientX - rect.left));
+            };
+            cCanvas.onmousemove = (e) => moveHandler(e.clientX);
+            cCanvas.ontouchmove = (e) => {
+                e.preventDefault();
+                moveHandler(e.touches[0].clientX);
+            };
+
+            let frame = 0;
+            function loopCatcher() {
+                if (!state.catcherRunning) return;
+                cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+
+                frame++;
+                if (frame % 45 === 0) {
+                    state.catcherItems.push({
+                        x: 25 + Math.random() * (cCanvas.width - 50),
+                        y: -15,
+                        speed: 2.3 + Math.random() * 1.5,
+                        icon: Math.random() > 0.5 ? '🍼' : '💊'
+                    });
+                }
+
+                // Basket
+                cCtx.fillStyle = '#0ea5e9';
+                cCtx.beginPath();
+                cCtx.roundRect(state.catcherBasketX - 35, cCanvas.height - 26, 70, 18, [8]);
+                cCtx.fill();
+
+                cCtx.font = '22px Arial';
+                cCtx.textAlign = 'center';
+
+                for (let i = state.catcherItems.length - 1; i >= 0; i--) {
+                    const it = state.catcherItems[i];
+                    it.y += it.speed;
+                    cCtx.fillText(it.icon, it.x, it.y);
+
+                    if (it.y >= cCanvas.height - 30 && it.y <= cCanvas.height - 5 && Math.abs(it.x - state.catcherBasketX) < 42) {
+                        state.catcherItems.splice(i, 1);
+                        state.catcherScore++;
+                        sfx.click();
+                        state.rehabProgress = Math.min(100, (state.catcherScore / state.catcherGoal) * 100);
+                        updateRehabProgressUI();
+                        document.getElementById('catcherStatus').innerText = `Atrapa ${state.catcherGoal} objectes (${state.catcherScore}/${state.catcherGoal})`;
+                        if (state.catcherScore >= state.catcherGoal) {
+                            state.catcherRunning = false;
+                            document.getElementById('catcherStatus').innerText = "Excel·lent! Tots recollits.";
+                            sfx.success();
+                        }
+                    } else if (it.y > cCanvas.height + 20) {
+                        state.catcherItems.splice(i, 1);
+                    }
+                }
+                requestAnimationFrame(loopCatcher);
+            }
+            loopCatcher();
+        }
+
+        // GAME 2: TIC TAC TOE
+        function initTicTacToe() {
+            state.tttGrid = Array(9).fill('');
+            state.tttPlayerTurn = true;
+            state.tttGameOver = false;
+            document.getElementById('tttStatus').innerText = "El teu torn (Fitxes 'O'). Fes 3 en ratlla.";
+
+            const cells = document.querySelectorAll('.ttt-cell');
+            cells.forEach(cell => {
+                cell.innerText = '';
+                cell.onclick = () => {
+                    const idx = parseInt(cell.getAttribute('data-idx'));
+                    if (!state.tttPlayerTurn || state.tttGameOver || state.tttGrid[idx] !== '') return;
+
+                    state.tttGrid[idx] = 'O';
+                    cell.innerText = 'O';
+                    sfx.click();
+
+                    if (checkTTTWinner('O')) {
+                        state.tttGameOver = true;
+                        document.getElementById('tttStatus').innerText = "Has guanyat! Exercici completat.";
+                        state.rehabProgress = 100;
+                        updateRehabProgressUI();
+                        sfx.success();
+                        return;
+                    }
+
+                    if (!state.tttGrid.includes('')) {
+                        document.getElementById('tttStatus').innerText = "Empat. Reiniciant...";
+                        setTimeout(initTicTacToe, 1000);
+                        return;
+                    }
+
+                    state.tttPlayerTurn = false;
+                    setTimeout(() => {
+                        const empty = state.tttGrid.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+                        if (empty.length > 0) {
+                            const aiIdx = empty[Math.floor(Math.random() * empty.length)];
+                            state.tttGrid[aiIdx] = 'X';
+                            cells[aiIdx].innerText = 'X';
+                            if (checkTTTWinner('X')) {
+                                state.tttGameOver = true;
+                                document.getElementById('tttStatus').innerText = "Torna-ho a intentar...";
+                                setTimeout(initTicTacToe, 1200);
+                                return;
+                            }
+                        }
+                        state.tttPlayerTurn = true;
+                    }, 350);
+                };
+            });
+        }
+
+        function checkTTTWinner(sym) {
+            const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return wins.some(combo => combo.every(i => state.tttGrid[i] === sym));
+        }
+
+        // GAME 3: PUZZLE
+        function initPuzzleGame() {
+            state.puzzleSelected = null;
+            state.puzzleMatched = 0;
+            document.getElementById('puzzleStatus').innerText = "Toca una forma a dalt i després posa-la al seu lloc a sota.";
+
+            document.querySelectorAll('.puzzle-piece').forEach(btn => {
+                btn.style.visibility = 'visible';
+                btn.classList.remove('ring-2', 'ring-white');
+                btn.onclick = () => {
+                    document.querySelectorAll('.puzzle-piece').forEach(b => b.classList.remove('ring-2', 'ring-white'));
+                    btn.classList.add('ring-2', 'ring-white');
+                    state.puzzleSelected = btn.getAttribute('data-shape');
+                    sfx.click();
+                };
+            });
+
+            document.querySelectorAll('.puzzle-slot').forEach(slot => {
+                const target = slot.getAttribute('data-target');
+                slot.innerHTML = `<i class="fa-solid fa-${target} opacity-30"></i>`;
+                slot.classList.remove('bg-amber-950', 'border-amber-500', 'text-amber-400');
+                slot.onclick = () => {
+                    if (!state.puzzleSelected) return;
+                    if (state.puzzleSelected === target) {
+                        slot.innerHTML = `<i class="fa-solid fa-${target}"></i>`;
+                        slot.classList.add('bg-amber-950', 'border-amber-500', 'text-amber-400');
+                        const pieceBtn = document.querySelector(`.puzzle-piece[data-shape="${target}"]`);
+                        if (pieceBtn) pieceBtn.style.visibility = 'hidden';
+                        state.puzzleSelected = null;
+                        state.puzzleMatched++;
+                        sfx.click();
+                        state.rehabProgress = (state.puzzleMatched / 4) * 100;
+                        updateRehabProgressUI();
+                        if (state.puzzleMatched === 4) {
+                            document.getElementById('puzzleStatus').innerText = "Puzle completat!";
+                            sfx.success();
+                        }
+                    } else {
+                        sfx.alert();
+                    }
+                };
+            });
+        }
+
+        // GAME 4: MEMORY
+        function initMemoryGame() {
+            const icons = ['heart', 'star', 'sun', 'moon', 'heart', 'star', 'sun', 'moon'];
+            icons.sort(() => Math.random() - 0.5);
+            state.memoryFlipped = [];
+            state.memoryMatched = 0;
+            document.getElementById('memoryStatus').innerText = "Troba les parelles de cartes iguals.";
+
+            const grid = document.getElementById('memoryGrid');
+            grid.innerHTML = '';
+            icons.forEach((icon) => {
+                const card = document.createElement('button');
+                card.className = "h-12 bg-slate-900 border border-slate-700 rounded-xl text-indigo-400 text-lg flex items-center justify-center font-bold hover:bg-slate-800 transition";
+                card.innerHTML = `<i class="fa-solid fa-question text-slate-600"></i>`;
+                card.dataset.icon = icon;
+                card.dataset.matched = "false";
+
+                card.onclick = () => {
+                    if (card.dataset.matched === "true" || state.memoryFlipped.includes(card) || state.memoryFlipped.length >= 2) return;
+                    card.innerHTML = `<i class="fa-solid fa-${icon}"></i>`;
+                    card.classList.add('bg-indigo-950', 'border-indigo-500');
+                    state.memoryFlipped.push(card);
+                    sfx.click();
+
+                    if (state.memoryFlipped.length === 2) {
+                        const [c1, c2] = state.memoryFlipped;
+                        if (c1.dataset.icon === c2.dataset.icon) {
+                            c1.dataset.matched = "true";
+                            c2.dataset.matched = "true";
+                            state.memoryFlipped = [];
+                            state.memoryMatched++;
+                            state.rehabProgress = (state.memoryMatched / 4) * 100;
+                            updateRehabProgressUI();
+                            if (state.memoryMatched === 4) {
+                                document.getElementById('memoryStatus').innerText = "Memòria completada!";
+                                sfx.success();
+                            }
+                        } else {
+                            setTimeout(() => {
+                                [c1, c2].forEach(c => {
+                                    c.innerHTML = `<i class="fa-solid fa-question text-slate-600"></i>`;
+                                    c.classList.remove('bg-indigo-950', 'border-indigo-500');
+                                });
+                                state.memoryFlipped = [];
+                            }, 650);
+                        }
+                    }
+                };
+                grid.appendChild(card);
+            });
+        }
+
+        // RANDOM PROBLEM / CLINICAL CRISIS GENERATOR
+        function triggerRandomCrisis() {
+            state.inAlert = true;
+            sfx.alert();
+            
+            const problems = [
+                {
+                    type: 'spasm',
+                    title: 'Músculs molt rígids (Tensió)!',
+                    sub: 'Rigidesa sobtada als braços',
+                    body: 'En Mateu ha tingut un pic de rigidesa muscular per cansament. Els seus braços estan tensos i li costa estar còmode. Què vols fer?',
+                    btn: 'Acomodar a la cadira i fer estirament'
+                },
+                {
+                    type: 'choke',
+                    title: 'Dificultat en empassar!',
+                    sub: 'Avís amb el menjar',
+                    body: 'A en Mateu li costa empassar-se bé el menjar ara mateix. És important revisar la seva postura i fer servir el tubet de menjar (SNG) amb cura.',
+                    btn: 'Netejar tubet SNG i col·locar en vertical'
+                },
+                {
+                    type: 'fatigue',
+                    title: 'Esgotament i cansament!',
+                    sub: 'Sobreesforç muscular',
+                    body: 'En Mateu està molt cansat i ploriqueja per sobreesforç. Necessita un ambient tranquil i la seva medicina de descans.',
+                    btn: 'Donar medicina i relaxar l\'habitació'
+                }
+            ];
+
+            const chosen = problems[Math.floor(Math.random() * problems.length)];
+            state.activeCrisisType = chosen.type;
+
+            const badgeAlert = document.getElementById('btnAlertBadgeClick');
+            if (badgeAlert) badgeAlert.classList.remove('hidden');
+            document.getElementById('txtAlertBadge').innerText = chosen.title;
+
+            document.getElementById('alertModalTitle').innerText = chosen.title;
+            document.getElementById('alertModalSub').innerText = chosen.sub;
+            document.getElementById('alertModalBody').innerText = chosen.body;
+            document.getElementById('btnResolveAlert').innerHTML = `<i class="fa-solid fa-kit-medical"></i> ${chosen.btn}`;
+
+            document.getElementById('modalAlert').classList.remove('hidden');
+        }
+
+        // Automatic Periodic Crisis in 'severo' mode (Every 45 seconds)
+        setInterval(() => {
+            if (!state.inAlert && state.severity === 'severo' && Math.random() < 0.6) {
+                triggerRandomCrisis();
+            }
+        }, 45000);
+
+        function setupEventListeners() {
+            const triggerBtn = document.getElementById('btnTriggerRandomProblem');
+            if (triggerBtn) triggerBtn.addEventListener('click', triggerRandomCrisis);
+
+            const alertBadgeBtn = document.getElementById('btnAlertBadgeClick');
+            if (alertBadgeBtn) {
+                alertBadgeBtn.addEventListener('click', () => {
+                    if (state.inAlert) {
+                        document.getElementById('modalAlert').classList.remove('hidden');
+                    }
+                });
+            }
+
+            const severitySel = document.getElementById('severitySelect');
+            if (severitySel) {
+                severitySel.addEventListener('change', (e) => {
+                    state.severity = e.target.value;
+                    if (state.severity === 'severo') {
+                        state.nutrition = 45;
+                        state.rest = 35;
+                        state.spasticityLevel = 1.0;
+                    } else {
+                        state.nutrition = 65;
+                        state.rest = 55;
+                        state.spasticityLevel = 0.5;
+                    }
+                    sfx.alert();
+                    updateUI();
+                });
+            }
+
+            document.querySelectorAll('.btn-camera').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.btn-camera').forEach(b => {
+                        b.classList.remove('bg-cyan-600', 'text-white');
+                        b.classList.add('text-slate-400');
+                    });
+                    const mode = btn.getAttribute('data-camera');
+                    btn.classList.add('bg-cyan-600', 'text-white');
+                    btn.classList.remove('text-slate-400');
+                    state.cameraMode = mode;
+                    sfx.click();
+                });
+            });
+
+            const toggleSNG = document.getElementById('btnToggleSNG');
+            if (toggleSNG) {
+                toggleSNG.addEventListener('click', () => {
+                    state.sngVisible = !state.sngVisible;
+                    document.getElementById('lblToggleSNG').innerText = state.sngVisible ? "Tub SNG: Visible" : "Tub SNG: Ocult";
+                    sfx.click();
+                    updateUI();
+                });
+            }
+
+            const btnFeed = document.getElementById('btnFeed');
+            if (btnFeed) {
+                btnFeed.addEventListener('click', () => {
+                    sfx.success();
+                    state.nutrition = Math.min(100, state.nutrition + 30);
+                    state.actionAnim = 'feeding';
+                    state.animTimer = 0;
+                    state.cameraMode = 'cercano';
+                    updateUI();
+                });
+            }
+
+            const btnPostural = document.getElementById('btnPostural');
+            if (btnPostural) {
+                btnPostural.addEventListener('click', () => {
+                    sfx.success();
+                    state.rest = Math.min(100, state.rest + 35);
+                    state.cameraMode = 'medio';
+                    updateUI();
+                });
+            }
+
+            const btnMedication = document.getElementById('btnMedication');
+            if (btnMedication) {
+                btnMedication.addEventListener('click', () => {
+                    sfx.success();
+                    state.actionAnim = 'medicating';
+                    state.rest = Math.min(100, state.rest + 25);
+                    state.cameraMode = 'cercano';
+                    updateUI();
+                });
+            }
+
+            const btnRehab = document.getElementById('btnRehab');
+            const rehabModal = document.getElementById('modalRehab');
+            if (btnRehab && rehabModal) {
+                btnRehab.addEventListener('click', () => {
+                    sfx.click();
+                    state.isMandatoryChallenge = false;
+                    state.rehabProgress = 0;
+                    updateRehabProgressUI();
+
+                    document.getElementById('rehabModalTitle').innerText = `Minijocs d'Exercicis`;
+                    document.getElementById('rehabModalSub').innerText = `Juga per apujar la barra d'exercicis`;
+
+                    rehabModal.classList.remove('hidden');
+                    switchGameTab('catcher');
+                });
+            }
+
+            const btnCloseRehab = document.getElementById('btnCloseRehab');
+            if (btnCloseRehab && rehabModal) {
+                btnCloseRehab.addEventListener('click', () => {
+                    state.catcherRunning = false;
+                    rehabModal.classList.add('hidden');
+                });
+            }
+
+            const btnFinishRehab = document.getElementById('btnFinishRehab');
+            if (btnFinishRehab && rehabModal) {
+                btnFinishRehab.addEventListener('click', () => {
+                    if (state.rehabProgress < 100) return;
+                    sfx.success();
+                    state.therapy = Math.min(100, state.therapy + 35);
+                    state.catcherRunning = false;
+                    rehabModal.classList.add('hidden');
+
+                    if (state.isMandatoryChallenge && state.pendingTargetStage !== null) {
+                        state.stageIndex = state.pendingTargetStage;
+                        state.pendingTargetStage = null;
+                        state.isMandatoryChallenge = false;
+                    }
+                    updateUI();
+                });
+            }
+
+            const btnPrevStage = document.getElementById('btnPrevStage');
+            if (btnPrevStage) {
+                btnPrevStage.addEventListener('click', () => {
+                    if (state.stageIndex > 0) {
+                        state.stageIndex--;
+                        sfx.click();
+                        updateUI();
+                    }
+                });
+            }
+
+            const btnNextStage = document.getElementById('btnNextStage');
+            if (btnNextStage) {
+                btnNextStage.addEventListener('click', () => {
+                    if (state.stageIndex < STAGES.length - 1) {
+                        sfx.alert();
+                        triggerMandatoryStageChallenge(state.stageIndex + 1);
+                    }
+                });
+            }
+
+            const btnStartGame = document.getElementById('btnStartGame');
+            if (btnStartGame) {
+                btnStartGame.addEventListener('click', () => {
+                    sfx.success();
+                    document.getElementById('modalWelcome').classList.add('hidden');
+                });
+            }
+
+            const btnCallDoctor = document.getElementById('btnCallDoctor');
+            if (btnCallDoctor) {
+                btnCallDoctor.addEventListener('click', () => {
+                    sfx.alert();
+                    document.getElementById('modalAlert').classList.remove('hidden');
+                });
+            }
+
+            const btnResolveAlert = document.getElementById('btnResolveAlert');
+            if (btnResolveAlert) {
+                btnResolveAlert.addEventListener('click', () => {
+                    sfx.success();
+                    state.inAlert = false;
+                    state.nutrition = Math.min(100, state.nutrition + 30);
+                    state.rest = Math.min(100, state.rest + 35);
+                    const badgeAlert = document.getElementById('btnAlertBadgeClick');
+                    if (badgeAlert) badgeAlert.classList.add('hidden');
+                    document.getElementById('modalAlert').classList.add('hidden');
+                    updateUI();
+                });
+            }
+
+            document.querySelectorAll('.tab-game').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    sfx.click();
+                    switchGameTab(tab.getAttribute('data-game'));
+                });
+            });
+
+            const btnInfoModal = document.getElementById('btnInfoModal');
+            if (btnInfoModal) {
+                btnInfoModal.addEventListener('click', () => {
+                    sfx.click();
+                    document.getElementById('modalInfo').classList.remove('hidden');
+                });
+            }
+
+            const btnCloseInfo = document.getElementById('btnCloseInfo');
+            if (btnCloseInfo) {
+                btnCloseInfo.addEventListener('click', () => {
+                    document.getElementById('modalInfo').classList.add('hidden');
+                });
+            }
+
+            const btnOkInfo = document.getElementById('btnOkInfo');
+            if (btnOkInfo) {
+                btnOkInfo.addEventListener('click', () => {
+                    document.getElementById('modalInfo').classList.add('hidden');
+                });
+            }
+
+            const btnSoundToggle = document.getElementById('btnSoundToggle');
+            if (btnSoundToggle) {
+                btnSoundToggle.addEventListener('click', () => {
+                    sfx.enabled = !sfx.enabled;
+                    const icon = document.getElementById('soundIcon');
+                    if (sfx.enabled) {
+                        icon.className = "fa-solid fa-volume-high text-cyan-400";
+                    } else {
+                        icon.className = "fa-solid fa-volume-xmark text-slate-500";
+                    }
+                });
+            }
+        }
+
+        window.onload = function() {
+            setupEventListeners();
+            updateUI();
+            renderScene();
+        };
+    </script>
+</body>
+</html>
